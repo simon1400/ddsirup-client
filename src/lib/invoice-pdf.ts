@@ -120,10 +120,21 @@ export async function generateInvoicePdf(
   y -= 40;
 
   // ---- Invoice metadata (right column) ----
+  // Invoice is generated once, when the payment is confirmed (PAID),
+  // so issue date = DUZP = the day of payment (Prague time, server may run in UTC).
+  const issueDate = new Intl.DateTimeFormat('cs-CZ', {
+    timeZone: 'Europe/Prague',
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+  }).format(new Date());
+
   const metaData = [
     ['Číslo faktury:', invoiceNumber],
     ['Číslo objednávky:', order.orderNumber],
     ['Datum objednávky:', formatDate(order.createdAt)],
+    ['Datum vystavení:', issueDate],
+    ['Datum zdan. plnění:', issueDate],
     ['Způsob platby:', getPaymentLabel(order.paymentMethod)],
   ];
 
