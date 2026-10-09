@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Script from 'next/script';
-import { getConsent, isTrackingAllowed } from '@/lib/consent';
+import { isTrackingAllowed } from '@/lib/consent';
 
 /**
  * Tracking scripts with GTM Consent Mode v2.
@@ -21,6 +21,11 @@ export function TrackingScripts({
   fbPixelId?: string;
 }) {
   const [fbAllowed, setFbAllowed] = useState(false);
+  // Consent state as GTM saw it at page load (from the cookie). Used to emit a
+  // `consent_granted` dataLayer event only on a real denied→granted transition,
+  // so marketing tags that need ad_storage (Sklik, Ads remarketing) can fire
+  // right after the banner click instead of waiting for the next page view.
+  const wasAllowed = useRef<boolean>(getConsentStorageValue() === 'granted');
 
   const handleConsentUpdate = useCallback(() => {
     const allowed = isTrackingAllowed();
@@ -37,6 +42,12 @@ export function TrackingScripts({
           ad_user_data: 'granted',
           ad_personalization: 'granted',
         });
+      }
+      if (!wasAllowed.current) {
+        wasAllowed.current = true;
+        const dataLayer = (w.dataLayer as unknown[]) ?? [];
+        w.dataLayer = dataLayer;
+        dataLayer.push({ event: 'consent_granted' });
       }
     }
   }, []);
