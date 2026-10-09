@@ -19,6 +19,7 @@ import { OrderAddresses } from '@/components/checkout/success/OrderAddresses';
 import { getOrderByNumber, getGlobalInfo } from '@/lib/strapi';
 import { formatPrice, getPaymentLabel } from '@/lib/utils';
 import { FacebookPurchase } from '@/components/tracking/FacebookPurchase';
+import { GaPurchase } from '@/components/tracking/GaPurchase';
 
 export const metadata: Metadata = {
   title: 'Objednávka přijata',
@@ -105,6 +106,8 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
             <OrderAddresses order={order} />
           </div>
         )}
+
+        {order && <GaPurchase order={order} vatRate={vatRate} />}
 
         {order && (
           <FacebookPurchase

@@ -18,6 +18,7 @@ import {
   stripHtml,
 } from '@/lib/seo';
 import { FacebookViewContent } from '@/components/tracking/FacebookViewContent';
+import { GaViewItem } from '@/components/tracking/GaViewItem';
 
 export const revalidate = 3600;
 
@@ -178,6 +179,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         contentCategory={category?.name}
         value={product.variants?.[0]?.price ?? product.price}
       />
+      <GaViewItem product={product} />
     </Container>
   );
 }

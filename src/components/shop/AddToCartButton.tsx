@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cart.store';
 import { cartItemFromProduct } from '@/types/cart';
 import { trackAddToCart } from '@/lib/facebook-pixel';
+import { trackGaAddToCart } from '@/lib/ga4';
 import type { Product, ProductVariant } from '@/types/product';
 
 interface AddToCartButtonProps {
@@ -30,6 +31,7 @@ export function AddToCartButton({ product, variant, quantity = 1, disabled }: Ad
       value: price * quantity,
       quantity,
     });
+    trackGaAddToCart(product, variant, quantity);
     toast.success(`${product.name} přidán do košíku`);
     openCart();
     setTimeout(() => setIsAdding(false), 500);

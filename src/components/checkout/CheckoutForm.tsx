@@ -2,7 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,6 +19,7 @@ import { CouponSection } from './CouponSection';
 import { OrderSummary } from './OrderSummary';
 import { PaymentSection } from './PaymentSection';
 import { FreeShippingProgress } from '@/components/shop/FreeShippingProgress';
+import { trackGaAddShippingInfo, trackGaAddPaymentInfo } from '@/lib/ga4';
 
 export function CheckoutForm() {
   const router = useRouter();
@@ -45,6 +46,29 @@ export function CheckoutForm() {
   const shipToDifferentAddress = form.watch('shipToDifferentAddress');
   const paymentMethod = form.watch('paymentMethod');
   const errors = form.formState.errors;
+
+  // GA4 add_shipping_info: once, the first time a complete delivery address
+  // exists (billing address, or the separate shipping address when enabled).
+  const shippingTracked = useRef(false);
+  const [bStreet, bCity, bZip, sStreet, sCity, sZip] = form.watch([
+    'billingAddress.street',
+    'billingAddress.city',
+    'billingAddress.zip',
+    'shippingAddress.street',
+    'shippingAddress.city',
+    'shippingAddress.zip',
+  ]);
+  useEffect(() => {
+    if (shippingTracked.current || items.length === 0) return;
+    const [street, city, zip] = shipToDifferentAddress
+      ? [sStreet, sCity, sZip]
+      : [bStreet, bCity, bZip];
+    const complete = !!street && street.length >= 3 && !!city && city.length >= 2 && !!zip && ZIP_REGEX.test(zip);
+    if (complete) {
+      shippingTracked.current = true;
+      trackGaAddShippingInfo(items, appliedCoupon?.code);
+    }
+  }, [bStreet, bCity, bZip, sStreet, sCity, sZip, shipToDifferentAddress, items, appliedCoupon]);
 
   async function onSubmit(values: CheckoutFormValues) {
     if (hasBlockingIssues) {
@@ -86,6 +110,13 @@ export function CheckoutForm() {
 
     setIsLoading(true);
     setError(null);
+
+    // GA4 funnel: the payment method is confirmed at submit time.
+    if (!shippingTracked.current) {
+      shippingTracked.current = true;
+      trackGaAddShippingInfo(items, appliedCoupon?.code);
+    }
+    trackGaAddPaymentInfo(items, values.paymentMethod, appliedCoupon?.code);
 
     try {
       const orderNumber = generateOrderNumber();

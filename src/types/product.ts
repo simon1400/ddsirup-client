@@ -70,6 +70,8 @@ export interface ProductVariant {
   sku?: string;
   price?: number;
   inStock?: boolean;
+  /** EAN/GTIN of this variant (8–14 digits) — feeds + GA4 */
+  ean?: string;
 }
 
 export interface ProductMaintenance {
@@ -108,6 +110,16 @@ export interface Product {
   /** Manual sort within its group (higher = earlier). Tiebreak inside a badge; primary order among badgeless products. */
   sortOrder?: number;
   seo?: SeoComponent;
+  /** EAN/GTIN for products without variants */
+  ean?: string;
+  /** Manufacturer product number (PRODUCTNO in feeds) */
+  productNo?: string;
+  /** Full Heureka category path; falls back to GlobalInfo.feedHeurekaCategory */
+  heurekaCategory?: string;
+  /** Full Zboží.cz category path; falls back to GlobalInfo.feedZboziCategory */
+  zboziCategory?: string;
+  /** Hide this product from Heureka/Zboží feeds */
+  excludeFromFeed?: boolean;
   createdAt: string;
   updatedAt: string;
   publishedAt?: string;

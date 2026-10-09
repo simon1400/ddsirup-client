@@ -9,11 +9,19 @@ import { useCartStore, useCartTotals } from '@/store/cart.store';
 import { formatPrice, formatPriceWithoutVat, getStrapiImageUrl, getProductUrl } from '@/lib/utils';
 import { useVatRate } from '@/providers/vat-rate-provider';
 import { FreeShippingProgress } from './FreeShippingProgress';
+import { useEffect } from 'react';
+import { trackGaViewCart, trackGaRemoveFromCart, trackGaCartQuantityChange } from '@/lib/ga4';
 
 export function CartDrawer() {
   const vatRate = useVatRate();
   const { items, isOpen, closeCart, removeItem, updateQuantity } = useCartStore();
   const { subtotal, shipping, total, itemCount } = useCartTotals();
+
+  // GA4 view_cart each time the drawer opens with something in it.
+  useEffect(() => {
+    if (isOpen) trackGaViewCart(items);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
@@ -78,7 +86,10 @@ export function CartDrawer() {
                           {item.name}
                         </Link>
                         <button
-                          onClick={() => removeItem(item.id)}
+                          onClick={() => {
+                            trackGaRemoveFromCart(item);
+                            removeItem(item.id);
+                          }}
                           className="text-coral hover:text-coral/70 shrink-0 transition-colors"
                           aria-label={`Odebrat ${item.name}`}
                         >
@@ -96,8 +107,14 @@ export function CartDrawer() {
                       <div className="mt-2">
                         <QuantityControl
                           value={item.quantity}
-                          onDecrement={() => updateQuantity(item.id, item.quantity - 1)}
-                          onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
+                          onDecrement={() => {
+                            trackGaCartQuantityChange(item, item.quantity - 1);
+                            updateQuantity(item.id, item.quantity - 1);
+                          }}
+                          onIncrement={() => {
+                            trackGaCartQuantityChange(item, item.quantity + 1);
+                            updateQuantity(item.id, item.quantity + 1);
+                          }}
                           size="sm"
                         />
                       </div>

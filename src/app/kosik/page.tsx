@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { X } from 'lucide-react';
@@ -15,13 +15,34 @@ import { useCartStore } from '@/store/cart.store';
 import { useCartValidation } from '@/hooks/use-cart-validation';
 import { formatPrice, formatPriceWithoutVat, getStrapiImageUrl, getProductUrl } from '@/lib/utils';
 import { useVatRate } from '@/providers/vat-rate-provider';
+import { trackGaViewCart, trackGaRemoveFromCart, trackGaCartQuantityChange } from '@/lib/ga4';
 import type { Product } from '@/types/product';
+import type { CartItem as CartItemType } from '@/types/cart';
 
 export default function CartPage() {
   const vatRate = useVatRate();
   const { items, removeItem, updateQuantity } = useCartStore();
   const { statusByItemId, unavailableItems } = useCartValidation();
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+
+  // GA4 view_cart once per visit of the cart page (after hydration of the persisted cart).
+  const viewTracked = useRef(false);
+  useEffect(() => {
+    if (!viewTracked.current && items.length > 0) {
+      viewTracked.current = true;
+      trackGaViewCart(items);
+    }
+  }, [items]);
+
+  function handleRemove(item: CartItemType) {
+    trackGaRemoveFromCart(item);
+    removeItem(item.id);
+  }
+
+  function handleQuantity(item: CartItemType, qty: number) {
+    trackGaCartQuantityChange(item, qty);
+    updateQuantity(item.id, qty);
+  }
 
   useEffect(() => {
     fetch('/api/products/related')
@@ -78,7 +99,7 @@ export default function CartPage() {
                   <div className="hidden sm:grid grid-cols-[1fr_auto_auto_auto] gap-4 items-center">
                     <div className="flex items-center gap-3">
                       <button
-                        onClick={() => removeItem(item.id)}
+                        onClick={() => handleRemove(item)}
                         className="text-coral hover:text-coral/70 shrink-0"
                       >
                         <X className="w-4 h-4" />
@@ -111,8 +132,8 @@ export default function CartPage() {
                     <div className="w-28 flex justify-center">
                       <QuantityControl
                         value={item.quantity}
-                        onDecrement={() => updateQuantity(item.id, item.quantity - 1)}
-                        onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
+                        onDecrement={() => handleQuantity(item, item.quantity - 1)}
+                        onIncrement={() => handleQuantity(item, item.quantity + 1)}
                         size="md"
                         bordered
                       />
@@ -148,7 +169,7 @@ export default function CartPage() {
                           )}
                         </div>
                         <button
-                          onClick={() => removeItem(item.id)}
+                          onClick={() => handleRemove(item)}
                           className="text-coral hover:text-coral/70 shrink-0"
                         >
                           <X className="w-4 h-4" />
@@ -159,8 +180,8 @@ export default function CartPage() {
                       <div className="flex items-center justify-between mt-2">
                         <QuantityControl
                           value={item.quantity}
-                          onDecrement={() => updateQuantity(item.id, item.quantity - 1)}
-                          onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
+                          onDecrement={() => handleQuantity(item, item.quantity - 1)}
+                          onIncrement={() => handleQuantity(item, item.quantity + 1)}
                           size="md"
                           bordered
                         />

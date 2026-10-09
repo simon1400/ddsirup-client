@@ -6,9 +6,11 @@ import { CheckoutStepper } from '@/components/checkout/CheckoutStepper';
 import { Container } from '@/components/ui/Container';
 import { useCartStore, useCartTotals } from '@/store/cart.store';
 import { trackInitiateCheckout } from '@/lib/facebook-pixel';
+import { trackGaBeginCheckout } from '@/lib/ga4';
 
 export default function CheckoutPage() {
   const items = useCartStore((s) => s.items);
+  const appliedCoupon = useCartStore((s) => s.appliedCoupon);
   const { total, itemCount } = useCartTotals();
   const tracked = useRef(false);
 
@@ -20,8 +22,9 @@ export default function CheckoutPage() {
         value: total,
         numItems: itemCount,
       });
+      trackGaBeginCheckout(items, appliedCoupon?.code);
     }
-  }, [items, total, itemCount]);
+  }, [items, total, itemCount, appliedCoupon]);
 
   return (
     <Container className="py-8 min-h-screen">
