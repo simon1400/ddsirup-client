@@ -33,7 +33,7 @@ export function AddToCartButton({ product, variant, quantity = 1, disabled }: Ad
     });
     trackGaAddToCart(product, variant, quantity);
     toast.success(`${product.name} přidán do košíku`);
-    openCart();
+    openCart({ afterAdd: true });
     setTimeout(() => setIsAdding(false), 500);
   }
 

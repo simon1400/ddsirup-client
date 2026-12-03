@@ -8,6 +8,8 @@ import { FREE_SHIPPING_THRESHOLD } from '@/lib/constants';
 interface CartStore {
   items: CartItem[];
   isOpen: boolean;
+  /** True when the drawer was opened automatically right after add-to-cart (not a user-initiated cart view). */
+  openedByAdd: boolean;
   appliedCoupon: AppliedCoupon | null;
 
   // Actions
@@ -17,7 +19,7 @@ interface CartStore {
   updateQuantity: (id: string, quantity: number) => void;
   syncPrices: (updates: { id: string; price: number }[]) => void;
   clearCart: () => void;
-  openCart: () => void;
+  openCart: (opts?: { afterAdd?: boolean }) => void;
   closeCart: () => void;
   toggleCart: () => void;
   applyCoupon: (coupon: AppliedCoupon) => void;
@@ -29,6 +31,7 @@ export const useCartStore = create<CartStore>()(
     (set) => ({
       items: [],
       isOpen: false,
+      openedByAdd: false,
       appliedCoupon: null,
 
       addItem: (newItem) =>
@@ -80,9 +83,9 @@ export const useCartStore = create<CartStore>()(
 
       clearCart: () => set({ items: [], appliedCoupon: null }),
 
-      openCart: () => set({ isOpen: true }),
+      openCart: (opts) => set({ isOpen: true, openedByAdd: !!opts?.afterAdd }),
       closeCart: () => set({ isOpen: false }),
-      toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
+      toggleCart: () => set((state) => ({ isOpen: !state.isOpen, openedByAdd: false })),
 
       applyCoupon: (coupon) => set({ appliedCoupon: coupon }),
       removeCoupon: () => set({ appliedCoupon: null }),

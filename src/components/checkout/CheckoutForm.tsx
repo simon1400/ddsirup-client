@@ -70,6 +70,19 @@ export function CheckoutForm() {
     }
   }, [bStreet, bCity, bZip, sStreet, sCity, sZip, shipToDifferentAddress, items, appliedCoupon]);
 
+  // GA4 add_payment_info: once, when the customer actively picks a payment
+  // method (the form starts with 'ALL' preselected). If they never touch it,
+  // the submit handler sends it instead.
+  const paymentTracked = useRef(false);
+  const initialPaymentMethod = useRef(paymentMethod);
+  useEffect(() => {
+    if (paymentTracked.current || items.length === 0) return;
+    if (paymentMethod && paymentMethod !== initialPaymentMethod.current) {
+      paymentTracked.current = true;
+      trackGaAddPaymentInfo(items, paymentMethod, appliedCoupon?.code);
+    }
+  }, [paymentMethod, items, appliedCoupon]);
+
   async function onSubmit(values: CheckoutFormValues) {
     if (hasBlockingIssues) {
       setError('Košík obsahuje nedostupné položky. Odeberte je prosím a zkuste to znovu.');
@@ -111,12 +124,15 @@ export function CheckoutForm() {
     setIsLoading(true);
     setError(null);
 
-    // GA4 funnel: the payment method is confirmed at submit time.
+    // GA4 funnel fallbacks for customers who never triggered the steps above.
     if (!shippingTracked.current) {
       shippingTracked.current = true;
       trackGaAddShippingInfo(items, appliedCoupon?.code);
     }
-    trackGaAddPaymentInfo(items, values.paymentMethod, appliedCoupon?.code);
+    if (!paymentTracked.current) {
+      paymentTracked.current = true;
+      trackGaAddPaymentInfo(items, values.paymentMethod, appliedCoupon?.code);
+    }
 
     try {
       const orderNumber = generateOrderNumber();

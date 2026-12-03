@@ -14,12 +14,14 @@ import { trackGaViewCart, trackGaRemoveFromCart, trackGaCartQuantityChange } fro
 
 export function CartDrawer() {
   const vatRate = useVatRate();
-  const { items, isOpen, closeCart, removeItem, updateQuantity } = useCartStore();
+  const { items, isOpen, openedByAdd, closeCart, removeItem, updateQuantity } = useCartStore();
   const { subtotal, shipping, total, itemCount } = useCartTotals();
 
-  // GA4 view_cart each time the drawer opens with something in it.
+  // GA4 view_cart each time the user opens the drawer. The automatic open
+  // right after add-to-cart is part of add_to_cart, not a separate cart view —
+  // counting it would make every add_to_cart look like a view_cart.
   useEffect(() => {
-    if (isOpen) trackGaViewCart(items);
+    if (isOpen && !openedByAdd) trackGaViewCart(items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
