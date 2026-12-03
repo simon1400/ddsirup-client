@@ -176,7 +176,7 @@ export function CheckoutForm() {
       if (data.redirect) {
         window.location.href = data.redirect;
       } else {
-        router.push(`/pokladna/uspech?order=${orderNumber}`);
+        router.push(data.successPath ?? `/pokladna/uspech?order=${orderNumber}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nastala chyba. Zkuste to prosím znovu.');

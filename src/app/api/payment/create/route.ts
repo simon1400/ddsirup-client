@@ -8,6 +8,7 @@ import {
 import { computeAuthoritativeOrder, OrderPricingError } from '@/lib/order-pricing';
 import type { CreateOrderPayload } from '@/types/order';
 import { SITE_URL } from '@/lib/constants';
+import { buildOrderSuccessPath } from '@/lib/order-access';
 
 export async function POST(req: NextRequest) {
   try {
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
 
     // 5. Create Comgate payment for the verified total.
     const globalInfo = await getGlobalInfo();
+    // Signed link: the bare order number must not unlock the order's PII.
+    const successPath = buildOrderSuccessPath(body.orderNumber);
     const payment = await createPayment({
       price: Math.round(priced.total * 100), // to cents
       curr: body.currency || 'CZK',
@@ -59,7 +62,7 @@ export async function POST(req: NextRequest) {
       refId: body.orderNumber,
       email: body.customerEmail,
       method: body.paymentMethod ?? 'ALL',
-      returnUrl: `${SITE_URL}/pokladna/uspech?order=${body.orderNumber}`,
+      returnUrl: `${SITE_URL}${successPath}`,
       cancelUrl: `${SITE_URL}/pokladna?cancelled=1`,
       notifUrl: `${SITE_URL}/api/payment/webhook`,
       test: globalInfo?.comgateTestMode,
@@ -77,6 +80,7 @@ export async function POST(req: NextRequest) {
       orderNumber: body.orderNumber,
       transId: payment.transId,
       redirect: payment.redirect,
+      successPath,
     });
   } catch (err) {
     if (err instanceof OrderPricingError) {

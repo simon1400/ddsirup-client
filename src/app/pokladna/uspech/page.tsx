@@ -20,6 +20,7 @@ import { getOrderByNumber, getGlobalInfo } from '@/lib/strapi';
 import { formatPrice, getPaymentLabel } from '@/lib/utils';
 import { FacebookPurchase } from '@/components/tracking/FacebookPurchase';
 import { GaPurchase } from '@/components/tracking/GaPurchase';
+import { verifyOrderAccessToken } from '@/lib/order-access';
 
 export const metadata: Metadata = {
   title: 'Objednávka přijata',
@@ -27,13 +28,16 @@ export const metadata: Metadata = {
 };
 
 interface SuccessPageProps {
-  searchParams: Promise<{ order?: string; transId?: string }>;
+  searchParams: Promise<{ order?: string; t?: string; transId?: string }>;
 }
 
 export default async function SuccessPage({ searchParams }: SuccessPageProps) {
   const params = await searchParams;
+  // The order number alone is guessable — order details (PII) and purchase
+  // tracking are only rendered for the signed link from /api/payment/create.
+  const authorized = verifyOrderAccessToken(params.order, params.t);
   const [order, globalInfo] = await Promise.all([
-    params.order ? getOrderByNumber(params.order) : null,
+    authorized && params.order ? getOrderByNumber(params.order) : null,
     getGlobalInfo(),
   ]);
   const vatRate = globalInfo?.vatRate ?? 12;
