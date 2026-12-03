@@ -1,17 +1,20 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Script from 'next/script';
 import { isTrackingAllowed } from '@/lib/consent';
 
 /**
- * Tracking scripts with GTM Consent Mode v2.
+ * Tracking scripts — strict consent.
  *
- * GTM loads ALWAYS — but with consent defaults set to 'denied'.
- * When user accepts cookies, we push gtag('consent', 'update', {granted})
- * so GTM tags that respect consent mode start firing.
+ * Nothing third-party loads until the visitor clicks "Přijmout vše":
+ * - GTM (GA4, Sklik, …) is injected only when consent is `all` — on mount for
+ *   a returning visitor, or right at the banner click (no reload needed).
+ *   Without consent there are no cookieless GA4 pings and no Sklik hits.
+ * - Facebook Pixel likewise loads only after consent.
  *
- * Facebook Pixel loads only after consent (not managed by GTM consent mode).
+ * GTM's own `gtm.js` page view then fires the page-view tags for the current
+ * page; ecommerce events queued before consent are flushed by src/lib/ga4.ts.
  */
 export function TrackingScripts({
   gtmId,
@@ -21,79 +24,24 @@ export function TrackingScripts({
   fbPixelId?: string;
 }) {
   const [fbAllowed, setFbAllowed] = useState(false);
-  // Consent state as GTM saw it at page load (from the cookie). Used to emit a
-  // `consent_granted` dataLayer event only on a real denied→granted transition,
-  // so marketing tags that need ad_storage (Sklik, Ads remarketing) can fire
-  // right after the banner click instead of waiting for the next page view.
-  const wasAllowed = useRef<boolean>(getConsentStorageValue() === 'granted');
 
   const handleConsentUpdate = useCallback(() => {
     const allowed = isTrackingAllowed();
     setFbAllowed(allowed);
-
-    // Push consent update to GTM dataLayer
-    if (typeof window !== 'undefined' && allowed) {
-      const w = window as unknown as Record<string, unknown>;
-      const gtag = w.gtag as ((...args: unknown[]) => void) | undefined;
-      if (gtag) {
-        gtag('consent', 'update', {
-          analytics_storage: 'granted',
-          ad_storage: 'granted',
-          ad_user_data: 'granted',
-          ad_personalization: 'granted',
-        });
-      }
-      if (!wasAllowed.current) {
-        wasAllowed.current = true;
-        const dataLayer = (w.dataLayer as unknown[]) ?? [];
-        w.dataLayer = dataLayer;
-        dataLayer.push({ event: 'consent_granted' });
-      }
-    }
-  }, []);
+    if (allowed && gtmId) loadGtm(gtmId);
+  }, [gtmId]);
 
   useEffect(() => {
-    // Check on mount (returning user with existing cookie)
+    // Returning visitor with an existing consent cookie
     handleConsentUpdate();
-    // Listen for banner clicks
+    // Banner clicks
     window.addEventListener('consent-updated', handleConsentUpdate);
     return () =>
       window.removeEventListener('consent-updated', handleConsentUpdate);
   }, [handleConsentUpdate]);
 
-  // Build the consent default + GTM init script.
-  // This MUST run before GTM loads so consent mode is set before any tags fire.
-  const consentDefaultScript = gtmId
-    ? `
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-
-gtag('consent', 'default', {
-  analytics_storage: '${getConsentStorageValue()}',
-  ad_storage: '${getConsentStorageValue()}',
-  ad_user_data: '${getConsentStorageValue()}',
-  ad_personalization: '${getConsentStorageValue()}',
-  wait_for_update: 500
-});
-
-(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${gtmId}');`
-    : undefined;
-
   return (
     <>
-      {/* GTM + Consent Mode v2 defaults — always loads */}
-      {consentDefaultScript && (
-        <Script
-          id="gtm-consent-script"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{ __html: consentDefaultScript }}
-        />
-      )}
-
       {/* Facebook Pixel — only after consent */}
       {fbAllowed && fbPixelId && (
         <Script
@@ -108,9 +56,30 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   );
 }
 
-/** Read cookie at render time to set correct initial consent state */
-function getConsentStorageValue(): 'granted' | 'denied' {
-  if (typeof document === 'undefined') return 'denied';
-  const match = document.cookie.match(/(?:^|;\s*)dd_cookie_consent=([^;]*)/);
-  return match && decodeURIComponent(match[1]) === 'all' ? 'granted' : 'denied';
+/**
+ * Inject GTM once per page lifetime. Consent defaults are pushed as granted
+ * (we only get here with consent) before `gtm.start`, so Google tags report
+ * the correct consent state (gcs=G111).
+ */
+function loadGtm(gtmId: string) {
+  const w = window as unknown as { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; __ddGtmLoaded?: boolean };
+  if (w.__ddGtmLoaded) return;
+  w.__ddGtmLoaded = true;
+  w.dataLayer = w.dataLayer ?? [];
+  const dataLayer = w.dataLayer;
+  w.gtag = function gtag() {
+    // eslint-disable-next-line prefer-rest-params
+    dataLayer.push(arguments);
+  };
+  w.gtag('consent', 'default', {
+    analytics_storage: 'granted',
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'granted',
+  });
+  dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
+  document.head.appendChild(script);
 }

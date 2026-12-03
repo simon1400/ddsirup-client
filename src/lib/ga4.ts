@@ -1,6 +1,7 @@
 'use client';
 
 import { buildItemId } from './item-id';
+import { isTrackingAllowed } from './consent';
 import type { CartItem } from '@/types/cart';
 import type { Product, ProductVariant } from '@/types/product';
 import type { Order, OrderItem } from '@/types/order';
@@ -13,10 +14,12 @@ import type { Order, OrderItem } from '@/types/order';
  * into `window.dataLayer`. GTM picks it up with a Custom Event trigger and
  * forwards it to GA4 / Google Ads / Sklik.
  *
- * Consent: pushes always happen. Consent Mode v2 (see TrackingScripts.tsx)
- * decides inside GTM whether a tag may fire, so nothing needs gating here.
- * Before consent GA4 still receives cookieless pings, which is the intended
- * behaviour.
+ * Consent (strict): GTM itself only loads after "Přijmout vše"
+ * (TrackingScripts.tsx), and nothing is pushed to the dataLayer before that.
+ * Events fired before consent wait in an in-memory queue; when the visitor
+ * accepts, only the events of the page they are on are flushed (e.g. a
+ * purchase on the success page, view_item on the product they are looking
+ * at); events from earlier pages are dropped. Rejecting clears the queue.
  *
  * `item_id` is the shared id from `buildItemId()` — identical to the feed
  * ITEM_ID and the Google Ads `ecomm_prodid`, so remarketing lists can be
@@ -74,23 +77,55 @@ function getDataLayer(): unknown[] | null {
   return w.dataLayer;
 }
 
-/**
- * Push an ecommerce event. Always clears the previous `ecommerce` object first,
- * otherwise GTM merges stale `items` from an earlier event into this one.
- */
+// ── Consent queue ────────────────────────────────────────────────────
+
+type QueuedPush = { path: string; message: Record<string, unknown> };
+let consentQueue: QueuedPush[] = [];
+let consentListenerAttached = false;
+
+function ensureConsentListener() {
+  if (consentListenerAttached || typeof window === 'undefined') return;
+  consentListenerAttached = true;
+  window.addEventListener('consent-updated', () => {
+    const pending = consentQueue;
+    consentQueue = [];
+    if (!isTrackingAllowed()) return;
+    const path = window.location.pathname;
+    // Next tick: let TrackingScripts' listener inject GTM (consent default +
+    // gtm.start) first, whatever order the listeners were registered in.
+    setTimeout(() => {
+      pending.filter((q) => q.path === path).forEach((q) => pushNow(q.message));
+    }, 0);
+  });
+}
+
+function pushNow(message: Record<string, unknown>) {
+  const dl = getDataLayer();
+  if (!dl) return;
+  // Always clear the previous `ecommerce` object first, otherwise GTM merges
+  // stale `items` from an earlier event into this one.
+  dl.push({ ecommerce: null });
+  dl.push(message);
+}
+
+/** Push an ecommerce event now, or queue it until the visitor accepts cookies. */
 export function pushEcommerce(
   event: Ga4EcommerceEvent,
   ecommerce: EcommercePayload,
   extra: Record<string, unknown> = {}
 ) {
-  const dl = getDataLayer();
-  if (!dl) return;
-  dl.push({ ecommerce: null });
-  dl.push({
+  if (typeof window === 'undefined') return;
+  const message = {
     event,
     ecommerce: { ...ecommerce, value: round2(ecommerce.value) },
     ...extra,
-  });
+  };
+  if (isTrackingAllowed()) {
+    pushNow(message);
+    return;
+  }
+  consentQueue.push({ path: window.location.pathname, message });
+  ensureConsentListener();
 }
 
 /**
