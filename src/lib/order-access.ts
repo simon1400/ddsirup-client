@@ -14,6 +14,24 @@ import { createHmac, timingSafeEqual } from 'crypto';
  */
 
 const PURPOSE = 'ddsirup:order-success:v1:';
+
+/**
+ * The token must not stay in the address bar: GA4 (page_location), Sklik
+ * (`url`) and any third-party script read the full URL. `src/proxy.ts` moves
+ * `?t=` into this httpOnly cookie and redirects to the clean URL; the success
+ * page then reads the token from here. Value: `${orderNumber}:${token}`.
+ */
+export const ORDER_ACCESS_COOKIE = 'dd_order_access';
+export const ORDER_ACCESS_PATH = '/pokladna/uspech';
+export const ORDER_ACCESS_MAX_AGE = 60 * 60 * 24 * 30; // 30 days — customer may come back to the page
+
+/** Token from the cookie, only if it was issued for this order. */
+export function readOrderAccessCookie(cookieValue: string | undefined, orderNumber: string | undefined): string | undefined {
+  if (!cookieValue || !orderNumber) return undefined;
+  const sep = cookieValue.lastIndexOf(':');
+  if (sep <= 0) return undefined;
+  return cookieValue.slice(0, sep) === orderNumber ? cookieValue.slice(sep + 1) : undefined;
+}
 const TOKEN_HEX_LENGTH = 32; // 128 bits
 
 function getSecret(): string | null {

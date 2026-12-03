@@ -20,7 +20,8 @@ import { getOrderByNumber, getGlobalInfo } from '@/lib/strapi';
 import { formatPrice, getPaymentLabel } from '@/lib/utils';
 import { FacebookPurchase } from '@/components/tracking/FacebookPurchase';
 import { GaPurchase } from '@/components/tracking/GaPurchase';
-import { verifyOrderAccessToken } from '@/lib/order-access';
+import { cookies } from 'next/headers';
+import { verifyOrderAccessToken, readOrderAccessCookie, ORDER_ACCESS_COOKIE } from '@/lib/order-access';
 
 export const metadata: Metadata = {
   title: 'Objednávka přijata',
@@ -35,7 +36,10 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
   const params = await searchParams;
   // The order number alone is guessable — order details (PII) and purchase
   // tracking are only rendered for the signed link from /api/payment/create.
-  const authorized = verifyOrderAccessToken(params.order, params.t);
+  // src/proxy.ts moves the token from ?t= into a cookie (so analytics never
+  // sees it); ?t= is still accepted as a fallback.
+  const cookieToken = readOrderAccessCookie((await cookies()).get(ORDER_ACCESS_COOKIE)?.value, params.order);
+  const authorized = verifyOrderAccessToken(params.order, params.t ?? cookieToken);
   const [order, globalInfo] = await Promise.all([
     authorized && params.order ? getOrderByNumber(params.order) : null,
     getGlobalInfo(),
