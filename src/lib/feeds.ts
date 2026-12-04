@@ -1,5 +1,5 @@
 import { getProducts, getGlobalInfo } from './strapi';
-import { buildItemId } from './item-id';
+import { buildItemId, normalizeVolume } from './item-id';
 import { formatVolumeShort, getProductUrl, getStrapiImageUrl } from './utils';
 import { SITE_URL } from './constants';
 import type { Product, ProductVariant } from '@/types/product';
@@ -23,8 +23,13 @@ import type { GlobalInfo } from '@/types/global-info';
 
 const DEFAULTS = {
   brand: 'DD Sirup',
-  heurekaCategory: 'Heureka.cz | Jídlo a nápoje | Nápoje | Sirupy',
-  zboziCategory: 'Jídlo a nápoje | Nápoje | Sirupy',
+  // Must be an existing leaf of each site's official tree, otherwise the offer
+  // stays uncategorised ("Nezařazeno do kategorie"):
+  //  - Heureka has no "Sirupy" leaf; syrups live in Šťávy (id 3807),
+  //    https://www.heureka.cz/direct/xml-export/shops/heureka-sekce.xml
+  //  - Zboží: id 1537, https://www.zbozi.cz/static/categories.csv
+  heurekaCategory: 'Heureka.cz | Jídlo a nápoje | Nealkoholické nápoje | Šťávy',
+  zboziCategory: 'Potraviny a nápoje | Nápoje | Nealkoholické nápoje | Sirupy',
   deliveryDays: 0,
   deliveryId: 'MESSENGER',
   deliveryPrice: 162,
@@ -93,6 +98,18 @@ function cleanEan(ean?: string | null): string | undefined {
   return digits.length >= 8 && digits.length <= 14 ? digits : undefined;
 }
 
+/**
+ * Heureka and Zboží both require a unique URL per offer, variants included
+ * (same URL for 0,5 l and 1 l → Heureka rejects one as "Duplicitní záznam URL").
+ * `?objem=` uses the same normalised volume as ITEM_ID and preselects that
+ * variant on the product page; the page's canonical stays without it.
+ */
+export function variantUrl(slug: string, categorySlug: string, volume?: string | null): string {
+  const base = `${SITE_URL}${getProductUrl(slug, categorySlug)}`;
+  const vol = normalizeVolume(volume);
+  return vol ? `${base}?objem=${encodeURIComponent(vol)}` : base;
+}
+
 /** Build one feed item from a product and (optionally) one of its variants. */
 export function buildFeedItem(
   product: Product,
@@ -129,7 +146,7 @@ export function buildFeedItem(
     groupId: variant ? product.slug : undefined,
     name,
     description,
-    url: `${SITE_URL}${getProductUrl(product.slug, product.category.slug)}`,
+    url: variantUrl(product.slug, product.category.slug, variant?.volume),
     images,
     priceVat: price,
     vatPercent,

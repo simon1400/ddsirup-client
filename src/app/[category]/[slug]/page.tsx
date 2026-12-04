@@ -24,6 +24,8 @@ export const revalidate = 3600;
 
 interface ProductPageProps {
   params: Promise<{ category: string; slug: string }>;
+  /** `?objem=1000ml` — variant links from the Heureka/Zboží feeds (see variantUrl in lib/feeds.ts). */
+  searchParams?: Promise<{ objem?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
@@ -47,8 +49,10 @@ export async function generateStaticParams() {
     .map((p) => ({ category: p.category!.slug, slug: p.slug }));
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default async function ProductPage({ params, searchParams }: ProductPageProps) {
   const { category: categorySlug, slug } = await params;
+  const objemParam = (await searchParams)?.objem;
+  const initialVolume = Array.isArray(objemParam) ? objemParam[0] : objemParam;
   const [product, allReviews] = await Promise.all([
     getProduct(slug, 'cs'),
     getReviews(),
@@ -157,7 +161,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
           <h1 className="text-4xl md:text-6xl font-bold">{product.name}</h1>
 
-          <ProductVariantSection product={product} />
+          <ProductVariantSection product={product} initialVolume={initialVolume} />
 
           {product.description && (
             <>
@@ -179,7 +183,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         contentCategory={category?.name}
         value={product.variants?.[0]?.price ?? product.price}
       />
-      <GaViewItem product={product} />
+      <GaViewItem product={product} initialVolume={initialVolume} />
     </Container>
   );
 }

@@ -15,9 +15,12 @@ import { formatPrice, formatPriceWithoutVat } from "@/lib/utils";
 import { useVatRate } from "@/providers/vat-rate-provider";
 import type { Product, ProductVariant } from "@/types/product";
 import { ProductCalculation } from "@/components/shop/ProductCalculation";
+import { pickVariant } from "@/lib/item-id";
 
 interface ProductVariantSectionProps {
   product: Product;
+  /** Normalised volume from `?objem=` (e.g. "1000ml"); falls back to the default variant. */
+  initialVolume?: string;
 }
 
 function getMaxVariant(variants: ProductVariant[]): ProductVariant | undefined {
@@ -38,13 +41,15 @@ function StockBadge({ inStock }: { inStock: boolean }) {
   );
 }
 
-export function ProductVariantSection({ product }: ProductVariantSectionProps) {
+export function ProductVariantSection({ product, initialVolume }: ProductVariantSectionProps) {
   const vatRate = useVatRate();
   const variants = product.variants ?? [];
   const hasVariants = variants.length > 0;
   const hasCalculation = product.calculation && product.calculation.length > 0;
 
-  const defaultVariant = hasVariants ? getMaxVariant(variants) : undefined;
+  const defaultVariant = hasVariants
+    ? pickVariant(variants, initialVolume) ?? getMaxVariant(variants)
+    : undefined;
   const [selectedVariant, setSelectedVariant] = useState<
     ProductVariant | undefined
   >(defaultVariant);

@@ -20,6 +20,16 @@ export function normalizeVolume(volume?: string | null): string | undefined {
   return cleaned || undefined;
 }
 
+/** The variant whose normalised volume equals `volume` (e.g. from `?objem=1000ml`). */
+export function pickVariant<V extends { volume?: string | null }>(
+  variants: V[],
+  volume?: string | null
+): V | undefined {
+  const wanted = normalizeVolume(volume);
+  if (!wanted) return undefined;
+  return variants.find((v) => normalizeVolume(v.volume) === wanted);
+}
+
 /**
  * Build the canonical item id.
  *
