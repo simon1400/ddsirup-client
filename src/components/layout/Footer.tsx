@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getGlobalInfo, getFooterNavGroups } from '@/lib/strapi';
 import { Container } from '@/components/ui/Container';
 import { AnimatedWave } from '@/components/ui/AnimatedWave';
+import { CookieSettingsButton } from './CookieSettingsButton';
 
 export async function Footer() {
   const [globalInfo, footerNavGroups] = await Promise.all([
@@ -99,6 +100,9 @@ export async function Footer() {
                     </Link>
                   </li>
                 ))}
+                <li>
+                  <CookieSettingsButton className="text-white/90 hover:text-white transition-colors cursor-pointer" />
+                </li>
               </ul>
             </div>
           )}

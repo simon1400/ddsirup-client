@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { getConsent, setConsent, type ConsentValue } from '@/lib/consent';
+import Link from 'next/link';
+import {
+  getConsent,
+  setConsent,
+  revokeTracking,
+  OPEN_COOKIE_SETTINGS_EVENT,
+  type ConsentValue,
+} from '@/lib/consent';
 
 /**
  * Cookie consent banner — bottom-left corner.
@@ -10,6 +17,11 @@ import { getConsent, setConsent, type ConsentValue } from '@/lib/consent';
  * components can mount immediately without a page reload.
  *
  * On reject: sets consent=necessary, no tracking scripts load.
+ *
+ * The footer "Nastavení cookies" link reopens it (GDPR: withdrawing consent
+ * must be as easy as giving it). Switching from "all" to "necessary" revokes
+ * Google consent, deletes the tracking cookies and reloads the page so the
+ * already-loaded GTM / Pixel stop running.
  */
 export function CookieConsent() {
   const [visible, setVisible] = useState(false);
@@ -17,13 +29,24 @@ export function CookieConsent() {
   useEffect(() => {
     // Show banner only if user hasn't made a choice yet
     if (!getConsent()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- cookie is only readable after mount
       setVisible(true);
     }
+    const open = () => setVisible(true);
+    window.addEventListener(OPEN_COOKIE_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_COOKIE_SETTINGS_EVENT, open);
   }, []);
 
   const handleChoice = useCallback((value: ConsentValue) => {
+    const previous = getConsent();
     setConsent(value);
     setVisible(false);
+    if (previous === 'all' && value === 'necessary') {
+      revokeTracking();
+      window.location.reload();
+      return;
+    }
+    if (previous === value) return;
     // Notify tracking components to re-check consent
     window.dispatchEvent(new Event('consent-updated'));
   }, []);
@@ -51,12 +74,12 @@ export function CookieConsent() {
             Přijmout vše
           </button>
         </div>
-        <a
+        <Link
           href="/clanek/zasady-cookies"
           className="block text-center text-xs text-gray-400 hover:text-nav-accent mt-3 transition-colors"
         >
           Zásady cookies
-        </a>
+        </Link>
       </div>
     </div>
   );

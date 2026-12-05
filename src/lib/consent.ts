@@ -37,3 +37,37 @@ export function setConsent(value: ConsentValue): void {
 export function isTrackingAllowed(): boolean {
   return getConsent() === 'all';
 }
+
+/** Window event that reopens the consent banner (footer "Nastavení cookies"). */
+export const OPEN_COOKIE_SETTINGS_EVENT = 'open-cookie-settings';
+
+// First-party cookies set by GA4, Google Ads and the Meta Pixel.
+const TRACKING_COOKIE_RE = /^(_ga|_gid|_gat|_gcl_|_fbp|_fbc)/;
+
+/**
+ * Withdrawal of consent: tell Google tags consent is denied and delete the
+ * first-party tracking cookies. The caller reloads the page afterwards so
+ * the already-running scripts (GTM, Pixel) are gone too.
+ */
+export function revokeTracking(): void {
+  if (typeof document === 'undefined') return;
+  const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+  w.gtag?.('consent', 'update', {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
+
+  const host = window.location.hostname;
+  const bare = host.replace(/^www\./, '');
+  const domains = ['', `;domain=${host}`, `;domain=.${bare}`];
+  const past = 'Thu, 01 Jan 1970 00:00:00 GMT';
+  for (const part of document.cookie.split(';')) {
+    const name = part.split('=')[0].trim();
+    if (!TRACKING_COOKIE_RE.test(name)) continue;
+    for (const d of domains) {
+      document.cookie = `${name}=;path=/;expires=${past}${d}`;
+    }
+  }
+}
