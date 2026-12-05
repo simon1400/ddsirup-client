@@ -16,6 +16,10 @@ import { useVatRate } from "@/providers/vat-rate-provider";
 import type { Product, ProductVariant } from "@/types/product";
 import { ProductCalculation } from "@/components/shop/ProductCalculation";
 import { pickVariant } from "@/lib/item-id";
+import { Truck } from "lucide-react";
+
+/** Delivery promise shown next to the price for in-stock variants. */
+const DELIVERY_PROMISE = "Doručení do 3 pracovních dnů";
 
 interface ProductVariantSectionProps {
   product: Product;
@@ -110,7 +114,17 @@ export function ProductVariantSection({ product, initialVolume }: ProductVariant
         </div>
       )}
 
-      {hasVariants && <StockBadge inStock={!isOutOfStock} />}
+      {hasVariants && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <StockBadge inStock={!isOutOfStock} />
+          {!isOutOfStock && (
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+              <Truck className="size-4 shrink-0" aria-hidden="true" />
+              {DELIVERY_PROMISE}
+            </span>
+          )}
+        </div>
+      )}
 
       <Separator />
 

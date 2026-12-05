@@ -8,6 +8,7 @@ export function WholesaleForm() {
   const [companyName, setCompanyName] = useState('');
   const [city, setCity] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
@@ -21,7 +22,7 @@ export function WholesaleForm() {
       const res = await fetch('/api/wholesale-contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companyName, city, email, message }),
+        body: JSON.stringify({ companyName, city, email, phone, message }),
       });
 
       if (!res.ok) {
@@ -34,6 +35,7 @@ export function WholesaleForm() {
       setCompanyName('');
       setCity('');
       setEmail('');
+      setPhone('');
       setMessage('');
     } catch (err) {
       setStatus('error');
@@ -81,6 +83,16 @@ export function WholesaleForm() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
+        className="w-full px-5 py-4 rounded-2xl bg-white placeholder-gray-500 text-sm outline-none focus:ring-2 focus:ring-[#C85A2A]/40"
+      />
+      <input
+        type="tel"
+        placeholder="Telefon"
+        autoComplete="tel"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        required
+        minLength={9}
         className="w-full px-5 py-4 rounded-2xl bg-white placeholder-gray-500 text-sm outline-none focus:ring-2 focus:ring-[#C85A2A]/40"
       />
       <textarea

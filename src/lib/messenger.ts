@@ -11,7 +11,9 @@ const PICKUP_STREET = process.env.MESSENGER_PICKUP_STREET ?? '';
 const PICKUP_HOUSE_NUMBER = process.env.MESSENGER_PICKUP_HOUSE_NUMBER ?? '';
 const PICKUP_CITY = process.env.MESSENGER_PICKUP_CITY ?? '';
 const PICKUP_ZIP = process.env.MESSENGER_PICKUP_ZIP ?? '';
-const PICKUP_CONTACT = process.env.MESSENGER_PICKUP_CONTACT ?? '';
+// Sender as printed on the Messenger label: the shop brand, not a person.
+const PICKUP_COMPANY = process.env.MESSENGER_PICKUP_COMPANY || 'DD Sirup';
+const PICKUP_CONTACT = process.env.MESSENGER_PICKUP_CONTACT || PICKUP_COMPANY;
 const PICKUP_PHONE = process.env.MESSENGER_PICKUP_PHONE ?? '';
 const MESSENGER_SHIPPING_TYPE = process.env.MESSENGER_SHIPPING_TYPE ?? '';
 
@@ -69,6 +71,7 @@ export async function createMessengerShipment(params: {
     cislo_domu_odkud: PICKUP_HOUSE_NUMBER,
     mesto_odkud: PICKUP_CITY,
     psc_odkud: PICKUP_ZIP,
+    firma_odkud: PICKUP_COMPANY,
     kontaktni_osoba_odkud: PICKUP_CONTACT,
     telefon_odkud: PICKUP_PHONE,
 

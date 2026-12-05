@@ -24,9 +24,13 @@ export async function POST(req: NextRequest) {
     email?: string;
     message?: string;
   };
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
 
-  if (!companyName || !city || !email || !message) {
+  if (!companyName || !city || !email || !phone || !message) {
     return NextResponse.json({ error: 'Všechna pole jsou povinná' }, { status: 422 });
+  }
+  if (phone.replace(/\D/g, '').length < 9) {
+    return NextResponse.json({ error: 'Zadejte platné telefonní číslo' }, { status: 422 });
   }
 
   // 1. Save to Strapi
@@ -36,7 +40,7 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       ...(STRAPI_TOKEN ? { Authorization: `Bearer ${STRAPI_TOKEN}` } : {}),
     },
-    body: JSON.stringify({ data: { companyName, city, email, message } }),
+    body: JSON.stringify({ data: { companyName, city, email, phone, message } }),
   });
 
   if (!strapiRes.ok) {
@@ -80,6 +84,7 @@ export async function POST(req: NextRequest) {
           <p><strong>Název podniku:</strong> ${escapeHtml(companyName)}</p>
           <p><strong>Město:</strong> ${escapeHtml(city)}</p>
           <p><strong>E-mail:</strong> <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></p>
+          <p><strong>Telefon:</strong> <a href="tel:${escapeHtml(phone.replace(/\s/g, ''))}">${escapeHtml(phone)}</a></p>
           <p><strong>Zpráva:</strong></p>
           <p style="white-space: pre-wrap;">${escapeHtml(message)}</p>
         `,
