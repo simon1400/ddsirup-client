@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
@@ -11,6 +11,7 @@ import { ProductInfoSections } from '@/components/shop/ProductInfoSections';
 import { Separator } from '@/components/ui/separator';
 import { Container } from '@/components/ui/Container';
 import { STRAPI_URL } from '@/lib/constants';
+import { getProductUrl } from '@/lib/utils';
 import {
   buildPageMetadata,
   buildProductJsonLd,
@@ -37,7 +38,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     description:
       product.seo?.metaDescription ??
       (product.description ? stripHtml(product.description).slice(0, 160) : undefined),
-    path: product.seo?.canonicalURL ?? `/${category}/${slug}`,
+    // One canonical URL per product: its own category, whatever path it was reached by.
+    path: product.seo?.canonicalURL ?? getProductUrl(slug, product.category?.slug ?? category),
     ogImage: product.seo?.metaImage ?? product.images?.[0] ?? null,
   });
 }
@@ -58,6 +60,13 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
     getReviews(),
   ]);
   if (!product) notFound();
+
+  // The route matches any first segment (/pro-kazdeho/x, /foo/x …). Send those to the
+  // product's real category so Google sees one URL per product, keeping ?objem=.
+  if (product.category?.slug && product.category.slug !== categorySlug) {
+    const query = initialVolume ? `?objem=${encodeURIComponent(initialVolume)}` : '';
+    permanentRedirect(`${getProductUrl(product.slug, product.category.slug)}${query}`);
+  }
 
   const mainImage = product.images?.[0];
   const imageUrl = mainImage?.url

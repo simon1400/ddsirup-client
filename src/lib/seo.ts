@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { getStrapiImageUrl } from './utils';
+import { getStrapiImageUrl, getProductUrl } from './utils';
+import { buildItemId, normalizeVolume } from './item-id';
 import { SITE_URL } from './constants';
 import type { StrapiImage } from '@/types/strapi';
 
@@ -65,70 +66,108 @@ export function buildPageMetadata(options: {
   };
 }
 
+type JsonLdVariant = {
+  name: string;
+  volume?: string;
+  sku?: string;
+  price?: number;
+  inStock?: boolean;
+  ean?: string;
+};
+
+function gtinOf(ean?: string): string | undefined {
+  const digits = (ean ?? '').replace(/\D/g, '');
+  return digits.length >= 8 && digits.length <= 14 ? digits : undefined;
+}
+
+function offerOf(price: number, url: string, inStock?: boolean) {
+  return {
+    '@type': 'Offer' as const,
+    price,
+    priceCurrency: 'CZK',
+    // inStock: null/undefined means in stock (see types/product.ts)
+    availability:
+      inStock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+    itemCondition: 'https://schema.org/NewCondition',
+    url,
+  };
+}
+
+/**
+ * Product structured data. Multi-volume products are a ProductGroup with one
+ * Product + Offer per volume — the form Google's merchant listings accept
+ * (an AggregateOffer has no single price, so Merchant Center's "Found by
+ * Google" source reported "Missing product price"). Ids, URLs and GTINs match
+ * the Heureka/Zboží/Google feeds: sku = ITEM_ID, url = `?objem=` variant link.
+ */
 export function buildProductJsonLd(product: {
   name: string;
   slug: string;
   description?: string;
   price: number;
+  ean?: string;
   images?: { url: string; alternativeText?: string | null }[];
-  variants?: { sku?: string; name: string; price?: number }[];
+  variants?: JsonLdVariant[];
   category?: { name: string; slug?: string };
 }) {
-  const imageUrl = product.images?.[0]?.url
-    ? getStrapiImageUrl(product.images[0].url)
-    : null;
+  const images = (product.images ?? [])
+    .map((img) => (img.url ? getStrapiImageUrl(img.url) : null))
+    .filter((u): u is string => !!u);
+  const productPath = getProductUrl(product.slug, product.category?.slug);
+  const productUrl = getCanonicalUrl(productPath);
+  const description = product.description
+    ? stripHtml(product.description).slice(0, 500)
+    : undefined;
+  const brand = { '@type': 'Brand', name: SITE_NAME };
+  const category = product.category?.name ?? 'Sirupy';
 
-  const productUrl = getCanonicalUrl(
-    product.category?.slug ? `/${product.category.slug}/${product.slug}` : `/produkty/${product.slug}`
-  );
+  const variants = (product.variants ?? []).filter((v) => (v.price ?? product.price) > 0);
 
-  const offers = product.variants?.length
-    ? product.variants.map((v) => ({
-        '@type': 'Offer' as const,
-        name: v.name,
-        sku: v.sku ?? undefined,
-        price: v.price ?? product.price,
-        priceCurrency: 'CZK',
-        availability: 'https://schema.org/InStock',
-        url: productUrl,
-      }))
-    : [
-        {
-          '@type': 'Offer' as const,
-          price: product.price,
-          priceCurrency: 'CZK',
-          availability: 'https://schema.org/InStock',
-          url: productUrl,
-        },
-      ];
-
-  // Use AggregateOffer when multiple variants with different prices exist
-  let offersSchema: Record<string, unknown>;
-  if (offers.length > 1) {
-    const prices = offers.map((o) => o.price);
-    offersSchema = {
-      '@type': 'AggregateOffer',
-      lowPrice: Math.min(...prices),
-      highPrice: Math.max(...prices),
-      priceCurrency: 'CZK',
-      offerCount: offers.length,
-      offers,
+  if (variants.length <= 1) {
+    const v = variants[0];
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description,
+      image: images.length ? images : undefined,
+      sku: buildItemId(product.slug, v?.volume),
+      gtin: gtinOf(v ? v.ean : product.ean),
+      brand,
+      category,
+      offers: offerOf(v?.price ?? product.price, productUrl, v?.inStock),
     };
-  } else {
-    offersSchema = offers[0];
   }
 
   return {
     '@context': 'https://schema.org',
-    '@type': 'Product',
+    '@type': 'ProductGroup',
+    '@id': `${productUrl}#product`,
     name: product.name,
-    description: product.description
-      ? stripHtml(product.description).slice(0, 500)
-      : undefined,
-    image: imageUrl ?? undefined,
-    brand: { '@type': 'Brand', name: 'DD Sirup' },
-    category: product.category?.name ?? 'Sirupy',
-    offers: offersSchema,
+    description,
+    image: images.length ? images : undefined,
+    url: productUrl,
+    brand,
+    category,
+    productGroupID: product.slug,
+    variesBy: 'https://schema.org/size',
+    hasVariant: variants.map((v) => {
+      const vol = normalizeVolume(v.volume);
+      const size = v.volume ?? v.name;
+      return {
+        '@type': 'Product',
+        name: `${product.name} ${size}`,
+        sku: buildItemId(product.slug, v.volume),
+        gtin: gtinOf(v.ean),
+        size,
+        image: images[0],
+        offers: offerOf(
+          v.price ?? product.price,
+          vol ? `${productUrl}?objem=${encodeURIComponent(vol)}` : productUrl,
+          v.inStock
+        ),
+      };
+    }),
   };
 }
 
