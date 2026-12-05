@@ -38,6 +38,7 @@ export function CheckoutForm() {
       shipToDifferentAddress: false,
       paymentMethod: 'ALL',
       agreedToTerms: false,
+      heurekaOptOut: false,
       forChildren: 'false',
       forBar: 'false',
     },
@@ -181,6 +182,7 @@ export function CheckoutForm() {
           paymentMethod: values.paymentMethod,
           customerForChildren: values.forChildren === 'true',
           customerForBar: values.forBar === 'true',
+          heurekaOptOut: values.heurekaOptOut,
         }),
       });
 
@@ -270,6 +272,18 @@ export function CheckoutForm() {
               </label>
               <FieldError message={errors.agreedToTerms?.message} />
             </div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                id="heurekaOptOut"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 accent-foreground"
+                {...form.register('heurekaOptOut')}
+              />
+              <span className="text-sm">
+                Nesouhlasím se zasláním dotazníku spokojenosti v rámci programu Ověřeno zákazníky,
+                který pomáhá zlepšovat naše služby.
+              </span>
+            </label>
             <p className="text-xs text-muted-foreground">
               Vaše osobní údaje budou použity k vyřízení Vaší objednávky, zvýšení spokojenosti po celou
               dobu procházení tohoto webu a k dalším účelům popsaným na stránce{' '}

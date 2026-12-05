@@ -57,6 +57,8 @@ export interface FeedItem {
   ean?: string;
   productNo?: string;
   volume?: string;
+  /** Normalised volume, e.g. "500ml" (Google unit pricing). */
+  volumeNorm?: string;
 }
 
 /** HTML → plain text, keeping a space where block elements / line breaks were. */
@@ -83,7 +85,7 @@ export function xmlEscape(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function money(n: number): string {
+export function money(n: number): string {
   // Max two decimals, dot separator, no thousands separator.
   return (Math.round(n * 100) / 100).toString();
 }
@@ -160,6 +162,7 @@ export function buildFeedItem(
     ean: cleanEan(variant ? variant.ean : product.ean),
     productNo: product.productNo || undefined,
     volume: volumeLabel,
+    volumeNorm: normalizeVolume(variant?.volume),
   };
 }
 

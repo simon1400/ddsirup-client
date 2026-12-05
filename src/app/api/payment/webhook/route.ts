@@ -12,6 +12,7 @@ import { createMessengerShipment } from '@/lib/messenger';
 import { getBottleWeight } from '@/lib/shipping';
 import { MESSENGER_PACKAGE_MAX_KG, PACKAGING_WEIGHT_KG } from '@/lib/constants';
 import { sendOrderPurchaseEvent } from '@/lib/facebook-capi';
+import { logOrderToHeureka } from '@/lib/heureka-overeno';
 
 /**
  * Comgate webhook handler
@@ -162,5 +163,13 @@ async function processOrderPaid(
     console.log(`[webhook] Messenger shipment created for order ${refId}: ${shipment.trackingCode}`);
   } catch (messengerErr) {
     console.error('[webhook] Failed to create Messenger shipment:', messengerErr);
+  }
+
+  // 5. Heureka Ověřeno zákazníky (questionnaire), unless the customer opted out
+  try {
+    const result = await logOrderToHeureka(order);
+    console.log(`[webhook] Heureka Ověřeno zákazníky for ${refId}: ${result}`);
+  } catch (heurekaErr) {
+    console.error('[webhook] Failed to log order to Heureka:', heurekaErr);
   }
 }

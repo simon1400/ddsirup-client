@@ -43,6 +43,7 @@ export const checkoutSchema = z.object({
   forChildren: z.string(),
   forBar: z.string(),
   paymentMethod: z.string(),
+  heurekaOptOut: z.boolean(),
   agreedToTerms: z.boolean().refine((v) => v === true, {
     message: 'Musíte souhlasit s obchodními podmínkami',
   }),

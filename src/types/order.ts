@@ -70,6 +70,8 @@ export interface Order {
   paymentMethod?: string;
   customerForChildren?: boolean;
   customerForBar?: boolean;
+  /** Customer declined the Heureka "Ověřeno zákazníky" questionnaire. */
+  heurekaOptOut?: boolean;
   invoiceNumber?: string;
   totalWeight?: number;
   messengerShipmentId?: string;
@@ -104,6 +106,8 @@ export interface CreateOrderPayload {
   paymentMethod?: string;
   customerForChildren?: boolean;
   customerForBar?: boolean;
+  /** Customer declined the Heureka "Ověřeno zákazníky" questionnaire. */
+  heurekaOptOut?: boolean;
   fbp?: string;
   fbc?: string;
 }
