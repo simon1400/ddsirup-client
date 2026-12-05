@@ -41,8 +41,8 @@ export function isTrackingAllowed(): boolean {
 /** Window event that reopens the consent banner (footer "Nastavení cookies"). */
 export const OPEN_COOKIE_SETTINGS_EVENT = 'open-cookie-settings';
 
-// First-party cookies set by GA4, Google Ads and the Meta Pixel.
-const TRACKING_COOKIE_RE = /^(_ga|_gid|_gat|_gcl_|_fbp|_fbc)/;
+// First-party cookies set by GA4, Google Ads, the Meta Pixel and Seznam (Sklik/Zboží: sid, udid).
+const TRACKING_COOKIE_RE = /^(_ga|_gid|_gat|_gcl_|_fbp|_fbc)|^(sid|udid)$/;
 
 /**
  * Withdrawal of consent: tell Google tags consent is denied and delete the
