@@ -8,7 +8,8 @@ import type { Order } from '@/types/order';
 
 const FB_PIXEL_ID = process.env.FB_PIXEL_ID ?? '';
 const FB_CAPI_TOKEN = process.env.FB_CAPI_TOKEN ?? '';
-const FB_API_VERSION = 'v21.0';
+// Graph API v27.0 (released 2026-11-04). v21.0 was removed by Meta on 2027-01-21.
+const FB_API_VERSION = 'v27.0';
 
 export interface FbUserData {
   /** Hashed email (SHA-256, lowercase, trimmed) */
