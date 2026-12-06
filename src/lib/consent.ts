@@ -9,7 +9,7 @@
  * Cookie name: dd_cookie_consent, expires in 365 days.
  */
 
-const CONSENT_COOKIE = 'dd_cookie_consent';
+export const CONSENT_COOKIE = 'dd_cookie_consent';
 const CONSENT_EXPIRY_DAYS = 365;
 
 export type ConsentValue = 'all' | 'necessary';

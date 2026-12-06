@@ -140,7 +140,16 @@ async function retryFbEvents(
  * admin path (bank transfers), so both report the sale to Facebook with an
  * identical, deduplicating `event_id`.
  */
-export async function sendOrderPurchaseEvent(order: Order): Promise<void> {
+/**
+ * Server-side Purchase for a paid order. Carries hashed e-mail/phone/name, so it
+ * is sent only when the customer had accepted all cookies at checkout
+ * (`order.trackingConsent`, recorded by /api/payment/create). Orders without
+ * it (declined consent, or created before the field existed) are skipped.
+ */
+export async function sendOrderPurchaseEvent(
+  order: Order
+): Promise<'sent' | 'skipped-no-consent'> {
+  if (!order.trackingConsent) return 'skipped-no-consent';
   const event: FbEvent = {
     event_name: 'Purchase',
     event_time: Math.floor(Date.now() / 1000),
@@ -165,6 +174,7 @@ export async function sendOrderPurchaseEvent(order: Order): Promise<void> {
     },
   };
   await sendFbEvents([event]);
+  return 'sent';
 }
 
 /**

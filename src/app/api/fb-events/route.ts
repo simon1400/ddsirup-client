@@ -7,6 +7,7 @@ import {
   type FbUserData,
   type FbCustomData,
 } from '@/lib/facebook-capi';
+import { CONSENT_COOKIE } from '@/lib/consent';
 
 /**
  * Client → Server CAPI proxy.
@@ -15,6 +16,11 @@ import {
  */
 export async function POST(req: NextRequest) {
   try {
+    // The browser only calls this after consent; enforce it server-side too.
+    if (req.cookies.get(CONSENT_COOKIE)?.value !== 'all') {
+      return NextResponse.json({ success: false, skipped: 'no-consent' });
+    }
+
     const body = await req.json();
     const {
       event_name,

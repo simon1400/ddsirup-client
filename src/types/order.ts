@@ -81,6 +81,9 @@ export interface Order {
   fbp?: string;
   /** Facebook click id (_fbc cookie) captured at checkout — for CAPI attribution */
   fbc?: string;
+  /** Customer had accepted all cookies (dd_cookie_consent=all) when the order was created.
+   *  Server-side marketing events (Meta CAPI Purchase) are sent only when true. */
+  trackingConsent?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -110,4 +113,5 @@ export interface CreateOrderPayload {
   heurekaOptOut?: boolean;
   fbp?: string;
   fbc?: string;
+  trackingConsent?: boolean;
 }

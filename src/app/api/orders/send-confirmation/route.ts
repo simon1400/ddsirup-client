@@ -49,8 +49,8 @@ export async function POST(req: NextRequest) {
     // so without this they never hit CAPI). Deduplicated by event_id, so a
     // resend for an already-reported order is harmless. Non-fatal.
     try {
-      await sendOrderPurchaseEvent(orderWithInvoice);
-      console.log(`[send-confirmation] Facebook CAPI Purchase sent for order ${order.orderNumber}`);
+      const fbResult = await sendOrderPurchaseEvent(orderWithInvoice);
+      console.log(`[send-confirmation] Facebook CAPI Purchase for ${order.orderNumber}: ${fbResult}`);
     } catch (fbErr) {
       console.error('[send-confirmation] Failed to send Facebook CAPI Purchase:', fbErr);
     }

@@ -9,6 +9,7 @@ import { computeAuthoritativeOrder, OrderPricingError } from '@/lib/order-pricin
 import type { CreateOrderPayload } from '@/types/order';
 import { SITE_URL } from '@/lib/constants';
 import { buildOrderSuccessPath } from '@/lib/order-access';
+import { CONSENT_COOKIE } from '@/lib/consent';
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,12 +23,14 @@ export async function POST(req: NextRequest) {
       couponCode: body.couponCode,
     });
 
-    // 2. Capture Facebook attribution cookies so the server-side CAPI
-    //    Purchase (fired from the webhook, where the browser is absent) can
-    //    still be matched to the ad click. Without _fbc/_fbp the purchase
-    //    lands as an unattributed server event.
-    const fbp = req.cookies.get('_fbp')?.value;
-    const fbc = req.cookies.get('_fbc')?.value;
+    // 2. Record the cookie consent at checkout. The webhook sends the
+    //    server-side Meta CAPI Purchase (hashed e-mail/phone) only when the
+    //    customer accepted all cookies — read from the cookie here, never
+    //    from the request body. With consent, also keep the Facebook
+    //    attribution cookies so that Purchase can be matched to the ad click.
+    const trackingConsent = req.cookies.get(CONSENT_COOKIE)?.value === 'all';
+    const fbp = trackingConsent ? req.cookies.get('_fbp')?.value : undefined;
+    const fbc = trackingConsent ? req.cookies.get('_fbc')?.value : undefined;
 
     // 3. Create order in Strapi with the verified figures.
     const order = await createOrder({
@@ -42,6 +45,7 @@ export async function POST(req: NextRequest) {
       orderStatus: 'pending',
       fbp,
       fbc,
+      trackingConsent,
     });
 
     // 4. Increment coupon usage only if the coupon was actually valid & applied.

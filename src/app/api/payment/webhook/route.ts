@@ -123,10 +123,11 @@ async function processOrderPaid(
     console.error('[webhook] Failed to send confirmation email:', emailErr);
   }
 
-  // 3. Send Facebook CAPI Purchase event
+  // 3. Send Facebook CAPI Purchase event — only if the customer accepted all
+  //    cookies at checkout (it carries hashed e-mail/phone).
   try {
-    await sendOrderPurchaseEvent(order);
-    console.log(`[webhook] Facebook CAPI Purchase sent for order ${refId}`);
+    const fbResult = await sendOrderPurchaseEvent(order);
+    console.log(`[webhook] Facebook CAPI Purchase for ${refId}: ${fbResult}`);
   } catch (fbErr) {
     console.error('[webhook] Failed to send Facebook CAPI Purchase:', fbErr);
   }
